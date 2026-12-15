@@ -28,4 +28,16 @@ lab:
 
 > **Note:** If enrollment does not start, check the MDM user scope, the license of User1 and the hybrid join state of CL1 (PRT). A user who has never confirmed the single sign-on prompt (shown in the EU) causes an error in the user MDM sync – opening the browser once after the hybrid join resolves it. A user who was already signed in while the device joined has no PRT (`AzureAdPrt` NO) until the next sign-in.
 
+> **Note:** If `CoManagementHandler.log` shows `EnrollPending=1, UseRandomization=1` and `Queuing enrollment timer to fire at <date>`, the enrollment is queued, not broken. Configuration Manager randomizes the automatic enrollment ([How to enable co-management](https://learn.microsoft.com/intune/configmgr/comanage/how-to-enable)); in the lab the timer was set to the next day. `Could not check enrollment url` and `Device is not enrolled` in the same log only mean the device isn't enrolled yet. To enroll at once, start the enrollment with the device token as SYSTEM on CL1 (right-click Start → Terminal (Admin)). `deviceenroller.exe` is community knowledge, not documented on Learn; tested 2026-12-15 on a co-managed, hybrid joined trainer pod. Event 75 = enrolled, event 76 = failed with an error code.
+>
+> ```powershell
+> $a = New-ScheduledTaskAction -Execute "$env:windir\System32\deviceenroller.exe" -Argument '/c /AutoEnrollMDMUsingAADDeviceCredential'
+> Register-ScheduledTask -TaskName 'MdmEnrollNow' -Action $a -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+> Start-ScheduledTask -TaskName 'MdmEnrollNow'
+> Start-Sleep 30
+> Get-WinEvent -LogName 'Microsoft-Windows-DeviceManagement-Enterprise-Diagnostic-Provider/Admin' -MaxEvents 10 |
+>   Where-Object Id -in 75,76 | Select-Object TimeCreated, Id, Message
+> Unregister-ScheduledTask -TaskName 'MdmEnrollNow' -Confirm:$false
+> ```
+
 > **Note:** After the two CL1 records merge, the ConfigMgr pages of CL1 disappear from the Intune admin center for about 12 to 18 hours. They are back the next morning (Lab 4.2).
